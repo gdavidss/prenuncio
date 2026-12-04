@@ -933,7 +933,8 @@ function cellCentre(ll, side = cellSide()) {
   return { lat, lng, text: `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
 }
 function openCellMap(point) {
-  window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(point.text)}`, "_blank", "noopener,noreferrer");
+  const coordinates = encodeURIComponent(point.text);
+  window.open(`https://www.google.com/maps?q=${coordinates}&ll=${coordinates}&t=k&z=14`, "_blank", "noopener,noreferrer");
 }
 const cellMark = L.rectangle([[0, 0], [0, 0]], { renderer: svgSel, interactive: false, color: INK, weight: 1, opacity: 0.9, fillColor: `rgb(${FOREST})`, fillOpacity: 0.45, className: "cellmark" });  // (the ground at 45% over the paint: the paint at 55%)
 let said = "", marked = "";

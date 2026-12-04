@@ -513,7 +513,7 @@ try {
   const zc = await js(`prenuncio.zoom`);
   await js(`window.__cellOpen = null; window.__originalOpen = window.open; window.open = url => { window.__cellOpen = url; return null; }`);
   await click(...hp); await sleep(100);
-  assert.match(await js(`window.__cellOpen || ""`), /^https:\/\/www\.google\.com\/maps\/search\//, "normal cell click opens Maps");
+  assert.match(await js(`window.__cellOpen || ""`), /^https:\/\/www\.google\.com\/maps\?q=/, "normal cell click opens Maps");
   await js(`window.open = window.__originalOpen`);
   assert.ok(Math.abs((await js(TIP)).z - zc) < 0.01, "cell click does not zoom");
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 100, y: 20 });
