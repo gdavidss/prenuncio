@@ -9,3 +9,6 @@ header{position:fixed;top:0;left:0;right:0;z-index:800;display:flex;align-items:
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 @media(max-width:760px){#method{display:block;margin-top:12px;font-size:11px}#method[open]{max-height:150px;overflow:auto}.windows{bottom:43px}#fire-panel{max-height:45vh}}
+
+/* Keep every Leaflet zoom layer on the same, shorter transition. */
+#fire-map.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .18s cubic-bezier(0,0,.25,1)}

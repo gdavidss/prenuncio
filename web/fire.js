@@ -8,24 +8,54 @@ $('language').textContent=en?'PT':'EN';$('language').onclick=()=>{q.set('lang',e
 const fmt=n=>new Intl.NumberFormat(locale).format(n),when=t=>new Intl.DateTimeFormat(locale,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title=s=>s.toLocaleLowerCase(locale).replace(/(^|\s)(\p{L})/gu,(_,a,b)=>a+b.toLocaleUpperCase(locale));
-const map=L.map('fire-map',{zoomControl:false,minZoom:3,maxZoom:14,zoomSnap:.1,attributionControl:true});
+const map=L.map('fire-map',{zoomControl:false,minZoom:3,maxZoom:14,zoomSnap:.1,wheelDebounceTime:20,attributionControl:true});
 L.control.zoom({position:'bottomright'}).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,crossOrigin:'anonymous',attribution:'Imagery © Esri'}).addTo(map);
 const mobile=()=>innerWidth<=760;
-const home=(animate=false)=>map.fitBounds([[-18,-74],[5.3,-44]],{paddingTopLeft:mobile()?[15,280]:[410,90],paddingBottomRight:mobile()?[15,180]:[50,190],animate:animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches,duration:1.2});home();
+const home=(animate=false)=>map.fitBounds([[-18,-74],[5.3,-44]],{paddingTopLeft:mobile()?[15,280]:[410,90],paddingBottomRight:mobile()?[15,180]:[50,190],animate:animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches,duration:.55});home();
 let data=null,forecast=null,until=Date.now()/1000,windowHours=[6,24,72].includes(+q.get('hours'))?+q.get('hours'):24,city=q.get('city'),playing=null,riskMode=false,px=[],visible=[],lastList='',fallback=false;
 const pane=map.createPane('fire-detections');pane.style.zIndex='440';pane.style.pointerEvents='none';
-const canvas=L.DomUtil.create('canvas','fire-canvas',pane),ctx=canvas.getContext('2d');
-let dpr=Math.min(devicePixelRatio||1,2),frame;
-function project(){if(!data)return;const size=map.getSize();canvas.width=size.x*dpr;canvas.height=size.y*dpr;canvas.style.width=size.x+'px';canvas.style.height=size.y+'px';L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));px=data.points.map(p=>map.latLngToContainerPoint([p[0],p[1]]));draw();}
-function draw(){if(!data)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,canvas.width/dpr,canvas.height/dpr);visible=[];const min=until-windowHours*3600;
+// Leaflet owns the canvas transform, matching tiles and boundaries during animated
+// zoom, wheel, drag and flyTo. Reproject only when its view bounds settle.
+const FireCanvas=L.Canvas.extend({
+ _updatePaths(){this._origin=this._map.getPixelOrigin().add(this._bounds.min);if(data)project();},
+ _draw(){} // Detections are batched below instead of thousands of Path objects.
+});
+const fireLayer=new FireCanvas({pane:'fire-detections',padding:.5}).addTo(map);
+const canvas=fireLayer._container,ctx=fireLayer._ctx;
+canvas.classList.add('fire-canvas');
+fireLayer._origin=map.getPixelOrigin().add(fireLayer._bounds.min);
+const dpr=L.Browser.retina?2:1;
+const canvasPoint=ll=>map.project(ll,fireLayer._zoom).round().subtract(fireLayer._origin);
+let projectedData=null,world=[];
+function project(){
+ if(!data)return;
+ // Mercator projection is independent of the viewport; compute it once per feed.
+ if(projectedData!==data){world=data.points.map(p=>map.project([p[0],p[1]],0));projectedData=data;}
+ const scale=map.getZoomScale(fireLayer._zoom,0),origin=fireLayer._origin;
+ px=world.map(p=>L.point(Math.round(p.x*scale)-origin.x,Math.round(p.y*scale)-origin.y));draw();
+}
+function draw(){
+ if(!data)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,canvas.width/dpr,canvas.height/dpr);visible=[];
  if(riskMode&&forecast){drawRisk();return;}
- for(let i=0;i<data.points.length;i++){const p=data.points[i],xy=px[i];if(!xy||p[2]<min||p[2]>until)continue;if(city&&data.cities[p[4]][2]!==city)continue;if(xy.x<0||xy.y<0||xy.x>canvas.width/dpr||xy.y>canvas.height/dpr)continue;visible.push(i);const age=(until-p[2])/3600,r=map.getZoom()>8?3:2;ctx.beginPath();ctx.arc(xy.x,xy.y,r,0,Math.PI*2);ctx.fillStyle=age<2?'#ffe5a0':age<8?'#ffb44c':age<24?'#f37937':'#b95931';ctx.globalAlpha=age<8?.93:.72;ctx.fill();}
+ const min=until-windowHours*3600,buckets=[[],[],[],[]],r=fireLayer._zoom>8?3:2;
+ for(let i=0;i<data.points.length;i++){
+  const p=data.points[i],xy=px[i];
+  if(!xy||p[2]<min||p[2]>until||(city&&data.cities[p[4]][2]!==city))continue;
+  if(xy.x<0||xy.y<0||xy.x>canvas.width/dpr||xy.y>canvas.height/dpr)continue;
+  visible.push(i);const age=(until-p[2])/3600;buckets[age<2?3:age<8?2:age<24?1:0].push(xy);
+ }
+ // Four paint calls, oldest first, instead of one fill per detection.
+ const colors=['#b95931','#f37937','#ffb44c','#ffe5a0'];
+ for(let k=0;k<4;k++){
+  ctx.beginPath();for(const xy of buckets[k]){ctx.moveTo(xy.x+r,xy.y);ctx.arc(xy.x,xy.y,r,0,Math.PI*2);}
+  ctx.fillStyle=colors[k];ctx.globalAlpha=k>=2?.93:.72;ctx.fill();
+ }
  ctx.globalAlpha=1;
 }
-function drawRisk(){for(const p of forecast.cells){const a=map.latLngToContainerPoint([p[0]+forecast.cell_degrees/2,p[1]-forecast.cell_degrees/2]),b=map.latLngToContainerPoint([p[0]-forecast.cell_degrees/2,p[1]+forecast.cell_degrees/2]);ctx.fillStyle=p[2]===1?'#ffd46b':p[2]===5?'#f19b38':'#d3652e';ctx.globalAlpha=.7;ctx.fillRect(a.x,a.y,Math.max(1,b.x-a.x),Math.max(1,b.y-a.y));}ctx.globalAlpha=1;}
-function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(project);}
-map.on('move zoom resize',schedule);addEventListener('resize',()=>{map.invalidateSize();if(!city)home();schedule()});
+function drawRisk(){for(const p of forecast.cells){const a=canvasPoint([p[0]+forecast.cell_degrees/2,p[1]-forecast.cell_degrees/2]),b=canvasPoint([p[0]-forecast.cell_degrees/2,p[1]+forecast.cell_degrees/2]);ctx.fillStyle=p[2]===1?'#ffd46b':p[2]===5?'#f19b38':'#d3652e';ctx.globalAlpha=.7;ctx.fillRect(a.x,a.y,Math.max(1,b.x-a.x),Math.max(1,b.y-a.y));}ctx.globalAlpha=1;}
+addEventListener('resize',()=>{map.invalidateSize();if(!city)home();});
 fetch('/lib/amazon-boundary.json').then(r=>r.json()).then(b=>{const rings=b.map(p=>p.map(r=>r.map(([x,y])=>[y,x])));L.polygon(rings,{fill:false,color:'#c9ddba',weight:1,opacity:.6,interactive:false}).addTo(map)});
 function selectionPoints(){const min=until-windowHours*3600;return data.points.filter(p=>p[2]>=min&&p[2]<=until&&(!city||data.cities[p[4]][2]===city));}
 function link(){if(!data)return;const u=new URL(location.href);const center=map.getCenter();u.searchParams.set('lat',center.lat.toFixed(4));u.searchParams.set('lon',center.lng.toFixed(4));u.searchParams.set('z',map.getZoom().toFixed(2));u.searchParams.set('lang',en?'en':'pt');u.searchParams.set('hours',windowHours);if(city)u.searchParams.set('city',city);else u.searchParams.delete('city');if(riskMode)u.searchParams.set('view','forecast');else u.searchParams.delete('view');if(Math.abs(until-Date.parse(data.generated_at)/1000)>120)u.searchParams.set('at',Math.round(until));else u.searchParams.delete('at');history.replaceState(null,'',u);}
@@ -41,10 +71,10 @@ $('play').onclick=()=>{if(!data||riskMode)return;if(playing){stop();link();retur
 $('time').oninput=()=>{if(!data)return;stop();until=Date.parse(data.generated_at)/1000-(72-+$('time').value)*3600;render()};$('time').onchange=link;
 $('now').onclick=()=>{if(!data)return;stop();until=Date.parse(data.generated_at)/1000;render();link()};
 for(const b of document.querySelectorAll('[data-hours]'))b.onclick=()=>{windowHours=+b.dataset.hours;render();link()};
-function focusCity(id,animate=true){city=id;const points=selectionPoints();if(points.length){const bounds=L.latLngBounds(points.map(p=>[p[0],p[1]]));map.flyToBounds(bounds,{maxZoom:10,paddingTopLeft:mobile()?[30,300]:[430,110],paddingBottomRight:mobile()?[30,200]:[80,200],duration:animate?1.2:0,animate:animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches});}render();link();}
+function focusCity(id,animate=true){city=id;const points=selectionPoints();if(points.length){const bounds=L.latLngBounds(points.map(p=>[p[0],p[1]]));map.flyToBounds(bounds,{maxZoom:10,paddingTopLeft:mobile()?[30,300]:[430,110],paddingBottomRight:mobile()?[30,200]:[80,200],duration:animate?.6:0,animate:animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches});}render();link();}
 $('places').onclick=e=>{const b=e.target.closest('[data-city]');if(b)focusCity(b.dataset.city)};
 $('reset').onclick=()=>{city=null;home();render();link()};
-map.on('click',e=>{if(riskMode||!data)return;const pt=map.latLngToContainerPoint(e.latlng);let best=null,dist=12;for(const i of visible){const d=pt.distanceTo(px[i]);if(d<dist){dist=d;best=data.points[i];}}if(!best)return;const p=best,c=data.cities[p[4]];L.popup().setLatLng([p[0],p[1]]).setContent(`<div class="fire-popup"><b>${esc(title(c[0])||words.unknown)}</b><br>${esc(title(c[1]))}<small>${esc(when(p[2]*1000))} · Brasília<br>${esc(data.satellites[p[3]])}<br>${p[0].toFixed(4)}, ${p[1].toFixed(4)}</small></div>`).openOn(map);});
+map.on('click',e=>{if(riskMode||!data)return;const pt=canvasPoint(e.latlng);let best=null,dist=12;for(const i of visible){const d=pt.distanceTo(px[i]);if(d<dist){dist=d;best=data.points[i];}}if(!best)return;const p=best,c=data.cities[p[4]];L.popup().setLatLng([p[0],p[1]]).setContent(`<div class="fire-popup"><b>${esc(title(c[0])||words.unknown)}</b><br>${esc(title(c[1]))}<small>${esc(when(p[2]*1000))} · Brasília<br>${esc(data.satellites[p[3]])}<br>${p[0].toFixed(4)}, ${p[1].toFixed(4)}</small></div>`).openOn(map);});
 $('share-place').onclick=async()=>{if(!data)return;link();try{await navigator.clipboard.writeText(location.href);$('share-place').querySelector('span').textContent=words.copied;setTimeout(()=>$('share-place').querySelector('span').textContent=words.share,2000)}catch{prompt(en?'Copy this link':'Copie este link',location.href)}};
 function setRisk(on){if(!forecast&&on)return;riskMode=on;stop();$('observed').setAttribute('aria-pressed',!on);$('predicted').setAttribute('aria-pressed',on);$('observed-summary').hidden=on;$('forecast-summary').hidden=!on;document.querySelector('.windows').hidden=on;$('timebar').hidden=on;$('places').hidden=on;$('place-heading').hidden=on;$('map-key').querySelector('span').textContent=on?(en?'Priority bands: top 1%, 5%, 10%':'Faixas de prioridade: 1%, 5%, 10%'):words.key;if(on){city=null;home(true);$('freshness').textContent=(en?'Forecast issued ':'Previsão emitida em ')+when(Date.parse(forecast.issued_at));}else freshness();project();link();}
 $('observed').onclick=()=>setRisk(false);$('predicted').onclick=()=>setRisk(true);
