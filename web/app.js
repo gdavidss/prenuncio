@@ -923,7 +923,41 @@ function placeAt(ll) {
 // under it is let a little see-through, with a thin outline, so the ground shows. In Cells a click zooms in on
 // that point, two levels at a time, until the cells are drawn one by one; there, as with a tap, it pins what the
 // cell says, until a click elsewhere or Escape. Nothing is said while the map is being moved or zoomed.
-const cellTip = L.tooltip({ className: "tip cell", direction: "top", offset: [0, -8], opacity: 1 });
+const cellTip = L.tooltip({ className: "tip cell", interactive: true, direction: "top", offset: [0, -8], opacity: 1 });
+// Coordinates refer to the centre of the highlighted square, not the mouse position.
+function cellCentre(ll, side = cellSide()) {
+  if (!grid) return null;
+  const { rows, cols } = grid.levels[0], r = Math.floor((M.north - ll.lat) / grid.cell), c = Math.floor((ll.lng - M.west) / grid.cell);
+  if (r < 0 || c < 0 || r >= rows || c >= cols) return null;
+  const r0 = r - r % side, c0 = c - c % side;
+  const lat = M.north - (r0 + Math.min(side, rows - r0) / 2) * grid.cell;
+  const lng = M.west + (c0 + Math.min(side, cols - c0) / 2) * grid.cell;
+  return { lat, lng, text: `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
+}
+function openCellMap(point) {
+  window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(point.text)}`, "_blank", "noopener,noreferrer");
+}
+cellTip.on("add", () => {
+  const el = cellTip.getElement();
+  L.DomEvent.disableClickPropagation(el);
+  L.DomEvent.on(el, "mousemove", L.DomEvent.stopPropagation);
+  el.onmouseenter = () => { pin = cellTip.getLatLng(); };
+  el.onclick = async e => {
+    const b = e.target.closest(".cell-coordinates"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    let ok = true;
+    try { await navigator.clipboard.writeText(b.dataset.coordinates); }
+    catch {
+      const field = document.createElement("textarea"); field.value = b.dataset.coordinates;
+      field.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(field); field.select();
+      ok = document.execCommand("copy"); field.remove(); b.focus();
+    }
+    if (ok) { b.dataset.copied = "true"; b.title = t().copied; b.querySelector(".coord-status").textContent = t().copied;
+      setTimeout(() => { delete b.dataset.copied; b.title = t().copy; b.querySelector(".coord-status").textContent = ""; }, 1800); }
+  };
+  el.oncontextmenu = e => { const b = el.querySelector(".cell-coordinates"); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); openCellMap({ text: b.dataset.coordinates }); };
+});
 const cellMark = L.rectangle([[0, 0], [0, 0]], { renderer: svgSel, interactive: false, color: INK, weight: 1, opacity: 0.9, fillColor: `rgb(${FOREST})`, fillOpacity: 0.45, className: "cellmark" });  // (the ground at 45% over the paint: the paint at 55%)
 let pin = null, said = "", marked = "";
 const cellPx = () => { const c = map.getCenter(); return grid ? map.project([c.lat, c.lng + grid.cell]).x - map.project(c).x : 99; };  // how wide a cell is on the screen
@@ -945,7 +979,8 @@ function cellSay(e) {
   const c = grid.cell, r0 = Math.floor((M.north - ll.lat) / c), c0 = Math.floor((ll.lng - M.west) / c), key_ = `${r0 - r0 % f},${c0 - c0 % f},${f}`;
   if (key_ !== marked) { marked = key_; cellMark.setBounds([[M.north - (r0 - r0 % f + f) * c, M.west + (c0 - c0 % f) * c], [M.north - (r0 - r0 % f) * c, M.west + (c0 - c0 % f + f) * c]]); if (!map.hasLayer(cellMark)) cellMark.addTo(map); }
   const show = () => {
-    const where = placeAt(ll), html = esc(line[0].toUpperCase() + line.slice(1)) + (where ? `<small>${esc(where)}</small>` : "");
+    const where = placeAt(ll), centre = cellCentre(ll, f), html = esc(line[0].toUpperCase() + line.slice(1)) + (where ? `<small>${esc(where)}</small>` : "")
+      + (centre ? `<button type="button" class="cell-coordinates" data-coordinates="${centre.text}" aria-label="${esc(t().copy + ": " + centre.text)}" title="${esc(t().copy)}"><span>${centre.text}</span><svg class="coord-copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h7v9H6zM3 5v9h7"/></svg><svg class="coord-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 4 4 8-9"/></svg><span class="coord-status" role="status"></span></button>` : "");
     cellTip.setLatLng(ll);
     if (html !== said) cellTip.setContent(said = html);  // (the words are set only when they change: a move of the pointer is a move of the tip)
     if (!map.hasLayer(cellTip)) map.openTooltip(cellTip);
@@ -958,6 +993,11 @@ let pointerAt = null;
 function cellAgain() { if (pointerAt && !pin && !mapSmall()) cellSay({ type: "mousemove", containerPoint: pointerAt, latlng: map.containerPointToLatLng(pointerAt) }); }
 map.on("mousemove", e => { pointerAt = e.containerPoint; });
 map.on("mousemove click", cellSay);
+map.on("contextmenu", e => {
+  if (mapSmall() || !cellLine(e.latlng, cellSide())) return;
+  L.DomEvent.preventDefault(e.originalEvent);
+  const centre = cellCentre(e.latlng); if (centre) openCellMap(centre);
+});
 map.on("mouseout", () => { pointerAt = null; if (!pin) cellQuiet(); });
 map.on("movestart zoomstart", () => { if (!pin || ZOOM.to != null) cellQuiet(); });
 function zoomed() {
@@ -1615,6 +1655,8 @@ function chrome() {
   for (const [sel, label] of [[".leaflet-control-zoom-in", L_.zoomIn], [".leaflet-control-zoom-out", L_.zoomOut]]) { const b = document.querySelector(sel); if (b) { b.title = label; b.setAttribute("aria-label", label); } }
   fitRows();
   $("list-title").textContent = S.mode === "sectors" ? L_.ranking : L_.modes.prio;
+  $("fires-link").textContent = L_.firesNow;
+  $("fires-link").href = `/fogo?lang=${lang === "pt" ? "pt" : "en"}`;
   $("story-btn").textContent = L_.story;
   $("skip-btn").textContent = L_.skip;
   $("about-btn").textContent = L_.about;

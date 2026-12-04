@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #sound-btn:hover, #sound-btn[aria-pressed="true"] { color: var(--ink); }
 #sound-btn[aria-pressed="false"] .sound-on, #sound-btn[aria-pressed="true"] .sound-off { display: none; }
 #nav { display: flex; gap: 22px; }
-#nav button, #skip-btn, .pick button { font: 600 16px/1 var(--cond); letter-spacing: 0.07em; text-transform: uppercase; padding: 7px 0; border-bottom: 3px solid transparent; }
+#nav button, #nav #fires-link, #skip-btn, .pick button { font: 600 16px/1 var(--cond); letter-spacing: 0.07em; text-transform: uppercase; padding: 7px 0; border-bottom: 3px solid transparent; }
 #nav button:hover, #skip-btn:hover, .pick button:hover { border-bottom-color: var(--line); }
 /* the languages, each by its own name, under the header's button */
 #lang-menu { position: fixed; z-index: 61; top: var(--top); inset-inline-end: var(--pad); display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; min-width: 300px; max-height: calc(100dvh - var(--top) - 12px); overflow-y: auto; padding: 8px; background: var(--ground); }
@@ -789,7 +789,7 @@ canvas.cells { position: absolute; left: 0; top: 0; transition: opacity 0.25s; }
 :root[lang="zh"] { --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif; --cond: var(--sans); }
 :root[lang="ja"] { --sans: "Hiragino Sans", "Yu Gothic", Meiryo, "Noto Sans CJK JP", sans-serif; --cond: var(--sans); }
 :root[lang="ko"] { --sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; --cond: var(--sans); }
-:root:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="zh"], [lang="ja"], [lang="ko"]) :is(#nav button, #skip-btn, .pick button, .seg button, #rank-btn, #legend .what, #level b, #scope, #signs > p, #about h3, #about .bench th, #about .go .btn, #list-rows .h, #list-rows .tag, #list-csv, #list-grab, .people h3, #chart text.caps, #chart .h, #api-copy) { letter-spacing: 0; text-transform: none; }
+:root:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="zh"], [lang="ja"], [lang="ko"]) :is(#nav button, #nav #fires-link, #skip-btn, .pick button, .seg button, #rank-btn, #legend .what, #level b, #scope, #signs > p, #about h3, #about .bench th, #about .go .btn, #list-rows .h, #list-rows .tag, #list-csv, #list-grab, .people h3, #chart text.caps, #chart .h, #api-copy) { letter-spacing: 0; text-transform: none; }
 :root:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="zh"], [lang="ja"], [lang="ko"]) :is(#say, #story-line, #about .lede p, .people h2) { font-weight: 700; line-height: 1.25; letter-spacing: 0; }
 :root:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="zh"], [lang="ja"], [lang="ko"]) #story-line { font-size: clamp(26px, 2.5vw, 36px); }
 :root:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="zh"], [lang="ja"], [lang="ko"]) #say { font-size: clamp(24px, 2.4vw, 34px); }
@@ -827,3 +827,15 @@ canvas.cells { position: absolute; left: 0; top: 0; transition: opacity 0.25s; }
 
 .brand { cursor: pointer; }
 #about .by a.org { display: block; width: fit-content; }
+
+#nav #fires-link { color: #b44716; text-decoration: none; align-self: center; }
+:root[data-story] #fires-link { display: none; }
+@media(max-width:760px){#nav #fires-link{min-height:50px;padding:16px 22px;align-self:stretch}}
+#nav #fires-link:hover { text-decoration: underline; }
+
+.cell-coordinates { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; margin-top:7px; padding:7px 0 1px; border-top:1px solid #ffffff35; color:inherit; font:12px/1.3 ui-monospace,monospace; cursor:copy; }
+.cell-coordinates:hover { color:#b8d36b; }
+.cell-coordinates svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.5; flex:none; }
+.cell-coordinates .coord-check, .cell-coordinates[data-copied] .coord-copy { display:none; }
+.cell-coordinates[data-copied] .coord-check { display:block; }
+.coord-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

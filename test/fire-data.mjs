@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {csv,parseDetections,pack,inside,collect} from '../web/lib/fire-data.mjs';
+const now=Date.parse('2026-12-04T02:00:00Z');
+const header='id,lat,lon,data_hora_gmt,satelite,municipio,estado,pais,municipio_id,bioma,frp\n';
+const row='id,-2.1455,-50.6908,2026-12-04 01:00:00,GOES-19,"PORTEL",PARÁ,Brasil,1505809,Amazônia,105.9\n';
+assert.deepEqual(csv('a,b\n"x,y","a""b"\n'),[['a','b'],['x,y','a"b']]);
+assert(inside(-50.69,-2.14));assert(!inside(-46.63,-23.55));assert(!inside(-60,40));
+const daily=parseDetections(header+row,now);assert.equal(daily.length,1);assert.equal(daily[0].t,Date.parse('2026-12-04T01:00:00Z')/1000);assert.equal(daily[0].frp,105.9);
+assert.equal(parseDetections(header+row.replace('2026-12-04','2026-11-20'),now).length,0);
+assert.equal(parseDetections(header+row.replace('2026-12-04','2026-12-05'),now).length,0);
+assert.equal(parseDetections(header+row.replace('-2.1455,-50.6908','-23.55,-46.63'),now).length,0);
+const batch=parseDetections('lat,lon,satelite,data\n-2.1455,-50.6908,GOES-19,2026-12-04 01:00:00\n',now);
+const d=pack([...batch,...daily,...daily],now);assert.equal(d.points.length,1);assert.equal(d.cities[0][0],'PORTEL');assert.equal(d.latest_detection,'2026-12-04T01:00:00.000Z');
+assert.throws(()=>parseDetections('<html>Bad gateway</html>',now));
+const partial=await collect({now,fetcher:async url=>({ok:!url.includes('20261203')&&!url.includes('10min'),status:404,text:async()=>header+row})});
+assert.deepEqual(partial.coverage.missing_days,['20261203']);assert.equal(partial.points.length,1);
+await assert.rejects(collect({now,fetcher:async()=>({ok:false,status:503})}));
+console.log('PASS CSV quoting, UTC, geography, freshness, deduplication, enriched overlap, partial and failed upstream');
