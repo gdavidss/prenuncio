@@ -1,6 +1,6 @@
 # Fires in the Legal Amazon
 
-`/fogo` shows INPE thermal detections over the last 72 hours, a chronological replay, municipality totals, shareable views and an experimental seven-day forecast. Portuguese and English are available. This is separate from the annual PRODES deforestation leaderboard.
+`/fogo` shows INPE thermal detections over the last 72 hours, a chronological replay, municipality totals and shareable views. Portuguese and English are available. This is separate from the annual PRODES deforestation leaderboard.
 
 ## Observations
 
@@ -10,7 +10,9 @@ One fire can produce many detections. The points are not burned-area estimates. 
 
 `/api/fires` retrieves fresh public files, with five-minute caching. The page polls every five minutes while viewing the present. Acquisition time and download time are distinct. If upstream access fails, a dated static snapshot is labelled as such. Partial daily coverage is recorded. A feed older than two hours is marked stale. The ten-minute publication schedule does not guarantee that each location has been observed within ten minutes.
 
-## Experimental model: prenuncio-fire-week-1
+## Archived experiment: prenuncio-fire-week-1
+
+The seven-day forecast was removed from the public interface on 4 December 2026, and its daily schedule was paused. The implementation and evaluation below are retained for reproducibility.
 
 Target: the number of AQUA afternoon (`AQUA_M-T`) satellite detections in the next seven UTC days, in each 0.1° cell whose centre is inside the Legal Amazon. There are 41,131 candidate cells, approximately 11 km across. They include forest, pasture and other land cover. Predictions are **relative rankings, not calibrated probabilities**, and do not simulate fire spread.
 
@@ -26,13 +28,13 @@ The model was selected against persistence on 2023. Parameters were not changed 
 | 2024, test | 52 | 56.2% | 47.0% |
 | 2025, test | 51 | 51.7% | 42.9% |
 
-The live weights were then fitted on all weekly targets complete before 4 December 2026. The last such training window ends 29 November 2026. The forecast uses observations through 3 December. The published map shows the top 1%, 5% and 10% bands. This test measures satellite activity, not the old twelve-month DETER burn-scar target: the scores cannot be compared directly.
+The live weights were then fitted on all weekly targets complete before 4 December 2026. The last such training window ends 29 November 2026. The forecast uses observations through 3 December. The initial experimental map showed the top 1%, 5% and 10% bands. This test measures satellite activity, not the old twelve-month DETER burn-scar target: the scores cannot be compared directly.
 
 Weekly results are in `docs/fire-week-evaluation.json`. Reproduce with `.venv/bin/python -I pipeline/fire_week.py` after downloading the reference-satellite history and 2026 monthly data. `node scripts/update_fires.mjs` refreshes the static observation snapshot. `node test/fire-data.mjs` checks the ingestion contracts.
 
 ## Operation
 
-The daily Cloud Run job in `cloud/fire-refresh` updates the previous fourteen daily observation files, predicts with the frozen weights and publishes the next forecast. It preserves the previous output if any required input fails. Cloud Scheduler runs it daily at 06:15 UTC. Weights are not retrained silently. The forecast expires after seven days; the interface hides expired output. Retraining uses `pipeline/fire_week.py` and must retain a documented evaluation.
+The daily Cloud Run job in `cloud/fire-refresh` updates the previous fourteen daily observation files, predicts with the frozen weights and publishes the next forecast. It preserves the previous output if any required input fails. Cloud Scheduler `prenuncio-fire-daily` is paused; it previously ran at 06:15 UTC. Weights are not retrained silently. The forecast API and interface have been removed. Retraining uses `pipeline/fire_week.py` and must retain a documented evaluation.
 
 The service account can write only the two dedicated fire-data buckets. Only the forecast bucket is public. No personal enforcement data is used or uploaded. The existing GPU training machine is not needed for this model.
 

@@ -491,8 +491,8 @@
   "proof": "Chúng tôi giấu năm {y} khỏi mô hình và yêu cầu dự báo. Cứ {of} nơi nó chỉ ra thì {hit} nơi đã bị phá.",
   "sectors": "Trong Khu vực, dự báo được cộng theo bang, đô thị, đất bản địa hoặc khu bảo tồn.",
   "sources": "Mô hình học từ {n} nguồn công khai, từ ảnh vệ tinh đến giấy phép phá rừng.",
-  "use": "Di con trỏ trên bản đồ để xem khả năng của từng ô. Nhấp để phóng to.",
-  "useTouch": "Chạm vào bản đồ để xem khả năng của từng ô."
+  "use": "Di chuột lên một ô để xem xác suất. Nhấp để mở Google Maps.",
+  "useTouch": "Chạm vào một ô để mở ô đó trong Google Maps."
  },
  "stepHi": "trên {c}",
  "stepLo": "dưới {c}",

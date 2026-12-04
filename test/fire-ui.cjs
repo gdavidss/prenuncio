@@ -4,12 +4,12 @@ const assert=require('node:assert/strict');const fs=require('node:fs');
 for(const [lang,width] of [['pt',1440],['en',390]]){
  const p=await b.newPage({viewport:{width,height:900}});p.setDefaultTimeout(45000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/api/fires',r=>r.fulfill({contentType:'application/json',body:fs.readFileSync(require('node:path').join(__dirname,'../web/data/fires-live.json'),'utf8')}));
- await p.goto((process.env.PRENUNCIO_SITE || 'http://127.0.0.1:8910/')+'fogo.html?lang='+lang,{waitUntil:'networkidle'});await p.waitForFunction(()=>window.fireDemo?.ready);
+ await p.goto((process.env.PRENUNCIO_SITE || 'http://127.0.0.1:8910/')+'fogo.html?view=forecast&lang='+lang,{waitUntil:'networkidle'});await p.waitForFunction(()=>window.fireDemo?.ready);
  const count=()=>p.locator('#count').textContent();const actual=await p.evaluate(()=>{let d=fireDemo.data,end=Date.parse(d.generated_at)/1000;return d.points.filter(p=>p[2]>=end-86400&&p[2]<=end).length});assert.equal((await count()).replace(/\D/g,''),String(actual));
  await p.locator('[data-hours="72"]').click();assert(Number((await count()).replace(/\D/g,''))>=actual);
  await p.locator('#play').click();await p.waitForTimeout(700);assert(await p.evaluate(()=>fireDemo.until<Date.parse(fireDemo.data.generated_at)/1000-100));await p.locator('#play').click();await p.locator('#now').click();
  if(width>760){await p.locator('#places button').first().click();await p.waitForTimeout(1500);assert(new URL(p.url()).searchParams.get('city'));await p.locator('#reset').click();}
- await p.locator('#predicted').click();assert(await p.locator('#forecast-summary').isVisible());assert(await p.locator('#timebar').isHidden());await p.locator('#observed').click();assert(await p.locator('#timebar').isVisible());
+ assert.equal(await p.locator('#predicted').count(),0);assert(await p.locator('#timebar').isVisible());
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
- await p.screenshot({path:'/tmp/fire-final-'+lang+'.png'});console.log('PASS',lang,width,'counts, replay, forecast, layout',errors);await p.close();
+ await p.screenshot({path:'/tmp/fire-final-'+lang+'.png'});console.log('PASS',lang,width,'counts, replay, legacy link, layout',errors);await p.close();
 }await b.close()})();

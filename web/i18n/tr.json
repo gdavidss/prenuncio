@@ -490,8 +490,8 @@
   "proof": "{y} yılını modelden sakladık ve tahminini istedik. İşaret ettiği her {of} yerden {hit} tanesi ormansızlaştı.",
   "sectors": "Bölgeler modunda tahmin eyalete, belediyeye, yerli toprağına veya koruma alanına göre toplanır.",
   "sources": "Model, uydu görüntülerinden kesim izinlerine, kamuya açık {n} kaynaktan öğreniyor.",
-  "use": "Her hücrenin olasılığını görmek için imleci haritanın üzerine getirin. Yakınlaştırmak için tıklayın.",
-  "useTouch": "Her hücrenin olasılığını görmek için haritaya dokunun."
+  "use": "Olasılığı görmek için imleci bir hücrenin üzerine getirin. Google Maps'te açmak için tıklayın.",
+  "useTouch": "Google Maps'te açmak için bir hücreye dokunun."
  },
  "stepHi": "{c} üstü",
  "stepLo": "{c} altı",

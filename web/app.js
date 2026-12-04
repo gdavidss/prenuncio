@@ -559,7 +559,7 @@ $("map").addEventListener("wheel", e => {
 }, { passive: false });
 map.zoomIn = (d = map.options.zoomDelta) => (zoomBy(d), map);  // the + and the − of the control
 map.zoomOut = (d = map.options.zoomDelta) => (zoomBy(-d), map);
-map.on("dblclick", e => { if (e.originalEvent.shiftKey) zoomBy(-1, e.containerPoint); else if (!(S.mode === "cells" && e.originalEvent.pointerType !== "touch" && cellPx() < 8)) zoomBy(1, e.containerPoint); });  // (in Cells, from far, each click already zooms)
+map.on("dblclick", e => { if (!cellsOn()) zoomBy(e.originalEvent.shiftKey ? -1 : 1, e.containerPoint); });
 
 // outside the Legal Amazon: bare ground when far, a veil over the imagery when close
 const GROUND = css("--ground"), INK = css("--ink");
@@ -919,11 +919,9 @@ function placeAt(ll) {
   const land = ti ? `${t().tag.ti} ${ti.n}` : uc ? `${t().tag.uc} ${uc.n}` : "";
   return mun ? (land ? t().cellPlaceIn : t().cellPlace)({ mun: mun.n, uf: mun.s, land }) : "";
 }
-// The pointer shows it, at every zoom, and the cell (from far, the square of cells that is one mark on the screen)
-// under it is let a little see-through, with a thin outline, so the ground shows. In Cells a click zooms in on
-// that point, two levels at a time, until the cells are drawn one by one; there, as with a tap, it pins what the
-// cell says, until a click elsewhere or Escape. Nothing is said while the map is being moved or zoomed.
-const cellTip = L.tooltip({ className: "tip cell", interactive: true, direction: "top", offset: [0, -8], opacity: 1 });
+// The highlighted square and its tooltip follow the pointer. A click opens its
+// centre in Google Maps; moving off the map clears the highlight.
+const cellTip = L.tooltip({ className: "tip cell", interactive: false, direction: "top", offset: [0, -8], opacity: 1 });
 // Coordinates refer to the centre of the highlighted square, not the mouse position.
 function cellCentre(ll, side = cellSide()) {
   if (!grid) return null;
@@ -937,50 +935,22 @@ function cellCentre(ll, side = cellSide()) {
 function openCellMap(point) {
   window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(point.text)}`, "_blank", "noopener,noreferrer");
 }
-cellTip.on("add", () => {
-  const el = cellTip.getElement();
-  L.DomEvent.disableClickPropagation(el);
-  L.DomEvent.on(el, "mousemove", L.DomEvent.stopPropagation);
-  el.onmouseenter = () => { pin = cellTip.getLatLng(); };
-  el.onclick = async e => {
-    const b = e.target.closest(".cell-coordinates"); if (!b) return;
-    e.preventDefault(); e.stopPropagation();
-    let ok = true;
-    try { await navigator.clipboard.writeText(b.dataset.coordinates); }
-    catch {
-      const field = document.createElement("textarea"); field.value = b.dataset.coordinates;
-      field.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(field); field.select();
-      ok = document.execCommand("copy"); field.remove(); b.focus();
-    }
-    if (ok) { b.dataset.copied = "true"; b.title = t().copied; b.querySelector(".coord-status").textContent = t().copied;
-      setTimeout(() => { delete b.dataset.copied; b.title = t().copy; b.querySelector(".coord-status").textContent = ""; }, 1800); }
-  };
-  el.oncontextmenu = e => { const b = el.querySelector(".cell-coordinates"); if (!b) return;
-    e.preventDefault(); e.stopPropagation(); openCellMap({ text: b.dataset.coordinates }); };
-});
 const cellMark = L.rectangle([[0, 0], [0, 0]], { renderer: svgSel, interactive: false, color: INK, weight: 1, opacity: 0.9, fillColor: `rgb(${FOREST})`, fillOpacity: 0.45, className: "cellmark" });  // (the ground at 45% over the paint: the paint at 55%)
-let pin = null, said = "", marked = "";
+let said = "", marked = "";
 const cellPx = () => { const c = map.getCenter(); return grid ? map.project([c.lat, c.lng + grid.cell]).x - map.project(c).x : 99; };  // how wide a cell is on the screen
 // the square the pointer stands for: one cell when cells can be told apart, otherwise as many as make 10 px (whole marks of the far view)
 const cellSide = () => { const f = +gridLayer._container.dataset.f || 1, px = cellPx(); return !grid?.prob || px >= 8 ? 1 : f * Math.ceil(10 / px / f); };
-function cellQuiet() { pin = null; said = marked = ""; map.closeTooltip(cellTip); cellMark.remove(); }
+function cellQuiet() { said = marked = ""; map.closeTooltip(cellTip); cellTip.getElement()?.remove(); cellMark.remove(); }
 function cellSay(e) {
   if (mapSmall()) return;
-  const moving = e.type === "mousemove", touch = e.originalEvent?.pointerType === "touch";
-  if (moving && (ZOOM.to != null || map.dragging?.moving())) return;
-  if (moving) { if (pin && map.hasLayer(cellTip)) return; pin = null; }
+  if (ZOOM.to != null || map.dragging?.moving()) return;
   const ll = e.latlng, f = cellSide(), line = cellLine(ll, f);
   if (!line) return cellQuiet();
-  if (!moving && !touch && S.mode === "cells" && cellPx() < 8) {  // from far a click is the way in: on the point that was clicked
-    if (ZOOM.to == null) { cellQuiet(); zoomBy(Math.min(2, Math.max(0.5, Math.log2(8.5 / cellPx()))), e.containerPoint); }
-    return;
-  }
-  pin = moving ? null : ll;
   const c = grid.cell, r0 = Math.floor((M.north - ll.lat) / c), c0 = Math.floor((ll.lng - M.west) / c), key_ = `${r0 - r0 % f},${c0 - c0 % f},${f}`;
   if (key_ !== marked) { marked = key_; cellMark.setBounds([[M.north - (r0 - r0 % f + f) * c, M.west + (c0 - c0 % f) * c], [M.north - (r0 - r0 % f) * c, M.west + (c0 - c0 % f + f) * c]]); if (!map.hasLayer(cellMark)) cellMark.addTo(map); }
   const show = () => {
     const where = placeAt(ll), centre = cellCentre(ll, f), html = esc(line[0].toUpperCase() + line.slice(1)) + (where ? `<small>${esc(where)}</small>` : "")
-      + (centre ? `<button type="button" class="cell-coordinates" data-coordinates="${centre.text}" aria-label="${esc(t().copy + ": " + centre.text)}" title="${esc(t().copy)}"><span>${centre.text}</span><svg class="coord-copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h7v9H6zM3 5v9h7"/></svg><svg class="coord-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 8 4 4 8-9"/></svg><span class="coord-status" role="status"></span></button>` : "");
+      + (centre ? `<span class="cell-coordinates">${centre.text}</span>` : "");
     cellTip.setLatLng(ll);
     if (html !== said) cellTip.setContent(said = html);  // (the words are set only when they change: a move of the pointer is a move of the tip)
     if (!map.hasLayer(cellTip)) map.openTooltip(cellTip);
@@ -990,16 +960,16 @@ function cellSay(e) {
 }
 // where the pointer was last seen on the map: when a zoom settles under a still pointer, the cell there is said again without waiting for it to move
 let pointerAt = null;
-function cellAgain() { if (pointerAt && !pin && !mapSmall()) cellSay({ type: "mousemove", containerPoint: pointerAt, latlng: map.containerPointToLatLng(pointerAt) }); }
+function cellAgain() { if (pointerAt && !mapSmall()) cellSay({ type: "mousemove", containerPoint: pointerAt, latlng: map.containerPointToLatLng(pointerAt) }); }
 map.on("mousemove", e => { pointerAt = e.containerPoint; });
-map.on("mousemove click", cellSay);
-map.on("contextmenu", e => {
-  if (mapSmall() || !cellLine(e.latlng, cellSide())) return;
-  L.DomEvent.preventDefault(e.originalEvent);
+map.on("mousemove", cellSay);
+map.on("click", e => {
+  if (storyOn || mapSmall() || !cellLine(e.latlng, cellSide())) return;
+  if (e.originalEvent?.detail > 1) return;
   const centre = cellCentre(e.latlng); if (centre) openCellMap(centre);
 });
-map.on("mouseout", () => { pointerAt = null; if (!pin) cellQuiet(); });
-map.on("movestart zoomstart", () => { if (!pin || ZOOM.to != null) cellQuiet(); });
+map.on("mouseout", () => { pointerAt = null; cellQuiet(); });
+map.on("movestart zoomstart", cellQuiet);
 function zoomed() {
   const z = map.getZoom();
   gridLayer._container.style.opacity = z < SAT_ZOOM ? 1 : 0.7;  // over imagery, let the ground show through
@@ -1806,7 +1776,6 @@ $("step").onclick = e => {
 function pick(y) { if (y !== FY) leavePrio(); S.year = y; refresh(); }
 document.addEventListener("keydown", e => {
   if (storyOn) return;
-  if (e.key === "Escape" && pin) return cellQuiet();
   if (e.key === "Escape" && panel) return $(panel).close();
   if (panel) return;
   if (e.key === "Escape" && root.dataset.menu != null) return menu(false);

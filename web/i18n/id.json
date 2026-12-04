@@ -468,8 +468,8 @@
   "proof": "Kami menyembunyikan {y} dari model dan meminta prakiraannya. Dari tiap {of} tempat yang ditunjuknya, {hit} dibuka.",
   "sectors": "Di Wilayah, prakiraan dijumlahkan per negara bagian, kotamadya, tanah adat, atau kawasan konservasi.",
   "sources": "Model belajar dari {n} sumber publik, dari citra satelit sampai izin pembukaan hutan.",
-  "use": "Arahkan kursor ke peta untuk melihat peluang tiap sel. Klik untuk memperbesar.",
-  "useTouch": "Ketuk peta untuk melihat peluang tiap sel."
+  "use": "Arahkan kursor ke sel untuk melihat peluangnya. Klik untuk membuka Google Maps.",
+  "useTouch": "Ketuk sel untuk membukanya di Google Maps."
  },
  "stepHi": "di atas {c}",
  "stepLo": "di bawah {c}",

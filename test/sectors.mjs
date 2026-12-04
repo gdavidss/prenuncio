@@ -480,8 +480,7 @@ try {
   const plus = await (async () => { await sleep(100); await js(`window.__q = []; window.__recq = true; (function f() { window.__q.push([performance.now(), prenuncio.zoom]); if (window.__recq) requestAnimationFrame(f); })()`); await clickOn(".leaflet-control-zoom-in"); await sleep(900); return js(`(window.__recq = false, window.__q.filter((x, i, a) => !i || Math.abs(x[1] - a[i - 1][1]) > 0.0005))`); })();
   assert.ok(plus.length >= 8 && Math.abs(plus.at(-1)[1] - plus[0][1] - 0.75) < 0.01 && plus.every((x, i) => !i || (x[1] > plus[i - 1][1] && (x[1] - plus[i - 1][1]) * 16.7 / Math.max(16.7, x[0] - plus[i - 1][0]) < 0.3)), "the + eases through many frames to three quarters of a level (its step for a 60th of a second): " + plus.map(x => x[1].toFixed(3)));
   // A cell under the pointer, at every zoom: a flat tip says its chance (from far, of the square the pointer stands
-  // for), that square is let see-through with a thin outline, and in Cells a click zooms in on the point, which
-  // stays under the pointer, until a cell can be told apart; there a click pins what it says.
+  // for), that square is let see-through with a thin outline. Wheel zoom keeps that point under the pointer.
   await clickOn(".leaflet-control-zoom a.home");
   await until(`document.querySelector(".leaflet-control-zoom a.home").classList.contains("off") && !prenuncio.zooming`, "the whole map, for the pointer");
   await sleep(600);
@@ -498,25 +497,27 @@ try {
     assert.ok(Math.abs(h.at[0] - hp[0]) <= 3 && h.at[1] <= hp[1] && h.at[1] >= hp[1] - 30, `the tip is at the pointer: ${h.at}`);
     seen3.push([+h.z.toFixed(2), far ? "square" : "cell"]);
     if (cell) break;
-    // a click: no tip while the map zooms, about two levels in, and the point that was clicked stays under the pointer
+    // Wheel zoom keeps the pointer anchored while the tooltip is hidden during movement.
     const fx = (hp[0] - h.base[0]) / h.base[2], fy = (hp[1] - h.base[1]) / h.base[3];
-    await click(...hp);
-    await sleep(150);
-    assert.equal((await js(TIP)).tip, null, "nothing is said while the map zooms");
-    await until(`!prenuncio.zooming`, "the zoom settled after a click"); await sleep(400);
+    await js(`window.__zoomTips = []; window.__watchZoomTips = true; (function f(){ if (prenuncio.zooming) window.__zoomTips.push(!!document.querySelector(".leaflet-tooltip.tip.cell")); if(window.__watchZoomTips) requestAnimationFrame(f); })()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: hp[0], y: hp[1], deltaX: 0, deltaY: -360 });
+    await until(`!prenuncio.zooming && prenuncio.zoom > ${h.z + .4}`, "the zoom settled after the wheel"); await sleep(400);
+    const zoomTips = await js(`(window.__watchZoomTips = false, window.__zoomTips)`);
+    assert.ok(zoomTips.length > 0 && zoomTips.every(shown => !shown), "nothing is said in any moving zoom frame: " + JSON.stringify(zoomTips));
     const a = await js(TIP), gain = a.z - h.z;
-    assert.ok(gain >= 0.45 && gain <= 2.05, `a click zooms in, two levels at most: ${h.z} to ${a.z}`);
-    assert.ok(Math.abs(a.base[0] + fx * a.base[2] - hp[0]) <= 3 && Math.abs(a.base[1] + fy * a.base[3] - hp[1]) <= 3, `and the point that was clicked is still under the pointer: ${[a.base[0] + fx * a.base[2], a.base[1] + fy * a.base[3]]} for ${hp}`);
+    assert.ok(gain >= 0.45 && gain <= 2.05, `the wheel zooms in, two levels at most: ${h.z} to ${a.z}`);
+    assert.ok(Math.abs(a.base[0] + fx * a.base[2] - hp[0]) <= 3 && Math.abs(a.base[1] + fy * a.base[3] - hp[1]) <= 3, `and the point remains under the pointer: ${[a.base[0] + fx * a.base[2], a.base[1] + fy * a.base[3]]} for ${hp}`);
   }
   assert.ok(seen3.length >= 3 && seen3[0][1] === "square" && seen3.at(-1)[1] === "cell", "said at three zooms or more, from the square to the cell: " + JSON.stringify(seen3));
-  // where a cell can be told apart a click pins it: the zoom stays, the tip stays when the pointer leaves, Escape lets go
+  // A cell click opens its centre; it never pins the tooltip or changes zoom.
   const zc = await js(`prenuncio.zoom`);
-  await click(...hp); await sleep(700);
-  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: hp[0] - 220, y: hp[1] + 120 }); await sleep(400);
-  const pinned = await js(TIP);
-  assert.ok(Math.abs(pinned.z - zc) < 0.01 && /esta célula/.test(pinned.tip || ""), "a click on a cell pins what it says: " + JSON.stringify(pinned));
-  await key("Escape");
-  await until(`!document.querySelector(".leaflet-tooltip.tip.cell")`, "Escape lets it go");
+  await js(`window.__cellOpen = null; window.__originalOpen = window.open; window.open = url => { window.__cellOpen = url; return null; }`);
+  await click(...hp); await sleep(100);
+  assert.match(await js(`window.__cellOpen || ""`), /^https:\/\/www\.google\.com\/maps\/search\//, "normal cell click opens Maps");
+  await js(`window.open = window.__originalOpen`);
+  assert.ok(Math.abs((await js(TIP)).z - zc) < 0.01, "cell click does not zoom");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 100, y: 20 });
+  await until(`!document.querySelector(".leaflet-tooltip.tip.cell")`, "tooltip clears when pointer leaves the map");
   await clickOn(".leaflet-control-zoom a.home");
   await until(`document.querySelector(".leaflet-control-zoom a.home").classList.contains("off") && !prenuncio.zooming`, "the whole map again, after the pointer's checks");
   await sleep(500);
@@ -550,7 +551,7 @@ try {
     assert.ok(g.panel >= 24 && g.dock >= 24 && g.whole, `in Sectors at ${w} by ${h} the Amazon is whole, clear of the panel (${Math.round(g.panel)} px) and of the dock (${Math.round(g.dock)} px)`);
   }
   await send("Emulation.setDeviceMetricsOverride", DESK);
-  // what a cell says, for every hazard: the layer's own figure, decoded here from its picture, then where the cell is; a click pins it and Escape lets it go
+  // what a cell says, for every hazard: the layer's own figure, decoded here from its picture, then where the cell is; the tooltip follows the pointer
   const peak = name => jsA(`(async () => { const b = await createImageBitmap(await (await fetch("data/${name}.png")).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, b.width, b.height).data; let m = 0, at = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > m) { m = d[i]; at = i / 4; } return { row: Math.floor(at / b.width), col: at % b.width, code: m }; })()`);
   const approxEn = x => (x < 9.95 ? x.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : twoFig(x).toLocaleString("en-US"));
   const hover = async () => { const c = await js(`(() => { const r = document.getElementById("map").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c[0] + 1, y: c[1] + 1 }); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c[0], y: c[1] }); await until(`!!document.querySelector(".leaflet-tooltip.cell")`, "what the cell says"); return c; };
@@ -565,12 +566,8 @@ try {
     await until(`!!document.querySelector(".leaflet-tooltip.cell small")`, layer + ": and where it is");
     assert.match(await text(".leaflet-tooltip.cell small"), /^.+, [A-Z]{2}(\. (TI|UC) .+)?$/, "its municipality and state, and the protected land it lies in");
     if (layer === "mine12") {
-      await click(...c);
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c[0] + 260, y: c[1] - 140 });
-      await sleep(300);
-      assert.equal(await count(".leaflet-tooltip.cell"), 1, "a click pins what the cell says: it stays when the pointer leaves");
-      await key("Escape");
-      await until(`document.querySelectorAll(".leaflet-tooltip.cell").length === 0`, "and Escape lets it go (the tip takes a moment to leave the page)");
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 100, y: 20 });
+      await until(`document.querySelectorAll(".leaflet-tooltip.cell").length === 0`, "hover clears outside the map");
     }
   }
   // The timeline's way to the stage and back, frame by frame, on the whole page. No frame is blank where the one

@@ -501,8 +501,8 @@
   "proof": "Escondemos {y} do modelo e pedimos a previsão. De cada {of} lugares que ele apontou, {hit} foram desmatados.",
   "sectors": "Em Setores, a previsão é somada por estado, município, terra indígena ou unidade de conservação.",
   "sources": "O modelo aprende com {n} fontes públicas, de imagens de satélite a licenças de desmate.",
-  "use": "Passe o cursor no mapa para ver a chance de cada célula. Clique para aproximar.",
-  "useTouch": "Toque no mapa para ver a chance de cada célula."
+  "use": "Passe o cursor sobre uma célula para ver a chance. Clique para abrir no Google Maps.",
+  "useTouch": "Toque em uma célula para abri-la no Google Maps."
  },
  "stepHi": "acima de {c}",
  "stepLo": "abaixo de {c}",

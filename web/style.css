@@ -833,9 +833,4 @@ canvas.cells { position: absolute; left: 0; top: 0; transition: opacity 0.25s; }
 @media(max-width:760px){#nav #fires-link{min-height:50px;padding:16px 22px;align-self:stretch}}
 #nav #fires-link:hover { text-decoration: underline; }
 
-.cell-coordinates { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; margin-top:7px; padding:7px 0 1px; border-top:1px solid #ffffff35; color:inherit; font:12px/1.3 ui-monospace,monospace; cursor:copy; }
-.cell-coordinates:hover { color:#b8d36b; }
-.cell-coordinates svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.5; flex:none; }
-.cell-coordinates .coord-check, .cell-coordinates[data-copied] .coord-copy { display:none; }
-.cell-coordinates[data-copied] .coord-check { display:block; }
-.coord-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.cell-coordinates { display:block; margin-top:7px; padding-top:7px; border-top:1px solid #ffffff35; color:inherit; font:12px/1.3 ui-monospace,monospace; }

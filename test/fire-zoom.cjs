@@ -12,8 +12,6 @@ const path=require('node:path');
  // One real observation makes its raster centre unambiguous in every frame.
  data.points=[target];data.generated_at=new Date(target[2]*1000+60000).toISOString();
  await page.route('**/api/fires',r=>r.fulfill({json:data}));
- const forecast={cells:[[target[0],target[1],1]],cell_degrees:.1,issued_at:new Date().toISOString(),valid_until:new Date(Date.now()+86400000).toISOString()};
- await page.route('**/api/fire-forecast',r=>r.fulfill({json:forecast}));
  await page.addInitScript(()=>{
   const arc=CanvasRenderingContext2D.prototype.arc,rect=CanvasRenderingContext2D.prototype.fillRect;
   CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.classList.contains('fire-canvas')){window.dot={x:x+w/2,y:y+h/2};window.paints=(window.paints||0)+1;}return rect.call(this,x,y,w,h);};
@@ -43,10 +41,6 @@ const path=require('node:path');
  await page.evaluate(()=>{fireDemo.map.setView(anchor.getLatLng(),8,{animate:false});});
  const hit=await page.evaluate(()=>{const p=fireDemo.map.latLngToContainerPoint(anchor.getLatLng());return {x:p.x,y:p.y};});
  await page.mouse.click(hit.x,hit.y);await page.waitForSelector('.fire-popup');
- await page.locator('#predicted').click();await page.waitForTimeout(700);
- await page.evaluate(()=>fireDemo.map.setView(anchor.getLatLng(),7,{animate:false}));
- await check('forecast zoom',()=>page.locator('.leaflet-control-zoom-in').click());
- await check('forecast fly',()=>page.evaluate(()=>fireDemo.map.flyTo(anchor.getLatLng(),9,{duration:.6})),900);
  assert.deepEqual(errors,[]);await page.screenshot({path:'/tmp/prenuncio-fire-zoom-fixed.png'});
  }finally{await browser.close();}
 })();

@@ -1,6 +1,6 @@
 # Prenúncio
 
-[**Fires now**](https://prenuncio.com/fogo?lang=en): replay the last 72 hours of INPE satellite detections and explore an experimental seven-day forecast. [Method and evaluation](docs/FIRE.md).
+[**Fires now**](https://prenuncio.com/fogo?lang=en): replay the last 72 hours of INPE satellite detections and explore each location. [Method and evaluation](docs/FIRE.md).
 
 Prenúncio forecasts where the Brazilian Amazon will be cleared in the next PRODES year (August to July, the year INPE maps), for every 500 m cell of forest. The forecast and its replay over past years are at **[prenuncio.com](https://prenuncio.com)**. The code, the data pipeline and the benchmark are open, and anyone can submit a model.
 

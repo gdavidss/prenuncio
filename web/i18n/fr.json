@@ -511,8 +511,8 @@
    "one": "Le modèle apprend d'{n} source publique, des images satellite aux autorisations de déboisement.",
    "other": "Le modèle apprend de {n} sources publiques, des images satellite aux autorisations de déboisement."
   },
-  "use": "Passez le pointeur sur la carte pour voir la probabilité de chaque cellule. Cliquez pour zoomer.",
-  "useTouch": "Touchez la carte pour voir la probabilité de chaque cellule."
+  "use": "Survolez une cellule pour voir sa probabilité. Cliquez pour ouvrir Google Maps.",
+  "useTouch": "Touchez une cellule pour l’ouvrir dans Google Maps."
  },
  "stepHi": "plus de {c}",
  "stepLo": "moins de {c}",

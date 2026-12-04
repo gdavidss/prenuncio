@@ -17,16 +17,14 @@
 <header><a class="brand" href="/?story=0"><img src="/favicon.svg" width="32" height="32" alt="">prenúncio</a><div><a id="forecast-link" href="/?story=0#k=scar12&l=pt">Previsões</a><button id="language">EN</button></div></header>
 <main id="fire-panel">
 <h1 id="heading">Fogo na Amazônia</h1>
-<div class="view-tabs" role="group" aria-label="Camada"><button id="observed" aria-pressed="true">Detectado</button><button id="predicted" aria-pressed="false" hidden>Próximos 7 dias</button></div>
 <div id="observed-summary"><div id="count">—</div><p id="count-label">detecções nas últimas 24 horas</p></div>
-<div id="forecast-summary" hidden><strong id="forecast-title">Onde olhar primeiro</strong><p id="forecast-description"></p></div>
 <p id="freshness" role="status">Buscando dados do INPE…</p>
 <div class="windows" role="group" aria-label="Período"><button data-hours="6">6 h</button><button data-hours="24" aria-pressed="true">24 h</button><button data-hours="72">72 h</button></div>
 <div id="place-heading"><h2 id="places-title">Onde há mais detecções</h2><button id="reset" hidden>Ver tudo</button></div>
 <ol id="places"></ol>
 <div id="selection" hidden></div>
 <button id="share-place"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V2m-4 4 4-4 4 4M4 10v7h12v-7"/></svg><span>Compartilhar mapa</span></button>
-<details id="method"><summary>Como ler este mapa</summary><p id="method-text">Cada ponto é uma detecção de calor por satélite. Um incêndio pode aparecer muitas vezes. Nuvens e fogo sob a copa podem impedir a detecção. Os pontos não mostram a área queimada.</p><p id="coverage"></p><a href="https://data.inpe.br/queimadas/" target="_blank" rel="noopener">INPE · Programa Queimadas ↗</a><p id="model-note"></p></details>
+<details id="method"><summary>Como ler este mapa</summary><p id="method-text">Cada ponto é uma detecção de calor por satélite. Um incêndio pode aparecer muitas vezes. Nuvens e fogo sob a copa podem impedir a detecção. Os pontos não mostram a área queimada.</p><p id="coverage"></p><a href="https://data.inpe.br/queimadas/" target="_blank" rel="noopener">INPE · Programa Queimadas ↗</a></details>
 </main>
 <div id="timebar">
 <div class="time-title"><button id="play" aria-label="Reproduzir últimas 72 horas"><svg viewBox="0 0 20 20"><path d="m6 3 11 7-11 7Z"/></svg></button><div><strong id="time-label">Agora</strong><span id="time-date"></span></div><button id="now">Agora</button></div>
