@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');const pat
  // A drag or a municipality flight must be able to interrupt an active wheel gesture.
  await page.mouse.move(950,400);await page.mouse.wheel(0,-150);
  await page.mouse.down();await page.mouse.move(850,450,{steps:8});await page.mouse.up();await page.waitForTimeout(500);
- await page.locator('#places button').first().click();await page.waitForTimeout(800);
+ await page.evaluate(()=>fireDemo.map.flyTo([-5.5,-52],7,{duration:.6}));await page.waitForTimeout(800);
  const center=await page.evaluate(()=>fireDemo.map.getCenter());await page.waitForTimeout(250);
  assert.deepEqual(await page.evaluate(()=>fireDemo.map.getCenter()),center,'old wheel animation resumes after flight');
  assert.deepEqual(errors,[]);

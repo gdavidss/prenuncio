@@ -40,19 +40,28 @@ function project(){
 function draw(){
  if(!data)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,canvas.width/dpr,canvas.height/dpr);visible=[];
- const min=until-windowHours*3600,buckets=[[],[],[],[]],r=fireLayer._zoom>8?3:2;
+ const min=until-windowHours*3600,buckets=[[],[],[],[]],r=fireLayer._zoom>8?2.6:1.65;
  for(let i=0;i<data.points.length;i++){
   const p=data.points[i],xy=px[i];
   if(!xy||p[2]<min||p[2]>until||(city&&data.cities[p[4]][2]!==city))continue;
   if(xy.x<0||xy.y<0||xy.x>canvas.width/dpr||xy.y>canvas.height/dpr)continue;
   visible.push(i);const age=(until-p[2])/3600;buckets[age<2?3:age<8?2:age<24?1:0].push(xy);
  }
- // Four paint calls, oldest first, instead of one fill per detection.
- const colors=['#b95931','#f37937','#ffb44c','#ffe5a0'];
+ // Draw age groups in batches. Small bright centres remain distinct; the faint
+ // halo belongs to recent observations only and does not represent burned area.
+ const colors=['#d97a54','#ff8d45','#ffc566','#fff1bd'];
+ const alpha=[.54,.78,.95,1];
+ for(let k=2;k<4;k++){
+  ctx.beginPath();const halo=r+(k===3?3.2:2.3);
+  for(const xy of buckets[k]){ctx.moveTo(xy.x+halo,xy.y);ctx.arc(xy.x,xy.y,halo,0,Math.PI*2);}
+  ctx.fillStyle=colors[k];ctx.globalAlpha=k===3?.13:.075;ctx.fill();
+ }
  for(let k=0;k<4;k++){
   ctx.beginPath();for(const xy of buckets[k]){ctx.moveTo(xy.x+r,xy.y);ctx.arc(xy.x,xy.y,r,0,Math.PI*2);}
-  ctx.fillStyle=colors[k];ctx.globalAlpha=k>=2?.93:.72;ctx.fill();
+  ctx.fillStyle=colors[k];ctx.globalAlpha=alpha[k];ctx.fill();
+  if(fireLayer._zoom>=9){ctx.lineWidth=.65;ctx.strokeStyle='#281a10';ctx.globalAlpha=.55;ctx.stroke();}
  }
+
  ctx.globalAlpha=1;
 }
 addEventListener('resize',()=>{map.invalidateSize();if(!city)home();});
@@ -74,7 +83,8 @@ for(const b of document.querySelectorAll('[data-hours]'))b.onclick=()=>{windowHo
 function focusCity(id,animate=true){city=id;const points=selectionPoints();if(points.length){const bounds=L.latLngBounds(points.map(p=>[p[0],p[1]]));map.flyToBounds(bounds,{maxZoom:10,paddingTopLeft:mobile()?[30,300]:[430,110],paddingBottomRight:mobile()?[30,200]:[80,200],duration:animate?.6:0,animate:animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches});}render();link();}
 $('places').onclick=e=>{const b=e.target.closest('[data-city]');if(b)focusCity(b.dataset.city)};
 $('reset').onclick=()=>{city=null;home();render();link()};
-map.on('click',e=>{if(!data)return;const pt=canvasPoint(e.latlng);let best=null,dist=12;for(const i of visible){const d=pt.distanceTo(px[i]);if(d<dist){dist=d;best=data.points[i];}}if(!best)return;const p=best,c=data.cities[p[4]];L.popup().setLatLng([p[0],p[1]]).setContent(`<div class="fire-popup"><b>${esc(title(c[0])||words.unknown)}</b><br>${esc(title(c[1]))}<small>${esc(when(p[2]*1000))} · Brasília<br>${esc(data.satellites[p[3]])}<br>${p[0].toFixed(4)}, ${p[1].toFixed(4)}</small></div>`).openOn(map);});
+let selectedPoint=null;map.on('popupclose',()=>{if(selectedPoint){map.removeLayer(selectedPoint);selectedPoint=null;}});
+map.on('click',e=>{if(!data)return;const pt=canvasPoint(e.latlng);let best=null,dist=12;for(const i of visible){const d=pt.distanceTo(px[i]);if(d<dist){dist=d;best=data.points[i];}}if(!best)return;const p=best,c=data.cities[p[4]];L.popup().setLatLng([p[0],p[1]]).setContent(`<div class="fire-popup"><b>${esc(title(c[0])||words.unknown)}</b><br>${esc(title(c[1]))}<small>${esc(when(p[2]*1000))} · Brasília<br>${esc(data.satellites[p[3]])}<br>${p[0].toFixed(4)}, ${p[1].toFixed(4)}</small></div>`).openOn(map);if(selectedPoint)map.removeLayer(selectedPoint);selectedPoint=L.circleMarker([p[0],p[1]],{pane:'fire-detections',radius:7,weight:1.5,color:'#fff5d7',fill:false,interactive:false}).addTo(map);});
 $('share-place').onclick=async()=>{if(!data)return;link();try{await navigator.clipboard.writeText(location.href);$('share-place').querySelector('span').textContent=words.copied;setTimeout(()=>$('share-place').querySelector('span').textContent=words.share,2000)}catch{prompt(en?'Copy this link':'Copie este link',location.href)}};
 load().catch(()=>{$('freshness').textContent=en?'INPE data is unavailable. Please try again shortly.':'Os dados do INPE estão indisponíveis. Tente novamente em instantes.'});
 setInterval(()=>{if(!playing&&Math.abs(until-Date.parse(data?.generated_at)/1000)<120)load().catch(()=>{});else if(data)freshness()},300000);

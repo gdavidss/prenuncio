@@ -1,0 +1,7 @@
+Fire: Wood fire crackling near flames — Félix Blume.
+Source: https://freesound.org/people/felix.blume/sounds/779876/
+Preview: https://cdn.freesound.org/previews/779/779876_1661766-hq.mp3
+License verified on the source page: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Adaptation: excerpt 3–43 seconds; high/low-pass filtering; loudness adjustment; loop crossfade; mixed with the existing Prenúncio forest ambience (web/audio/forest.m4a).
+This is illustrative ambience, not audio captured at the detections on the map.
+No ElevenLabs generation was used for this addition.
