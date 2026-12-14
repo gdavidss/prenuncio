@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');const pat
  try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(30000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/api/fires',r=>r.fulfill({contentType:'application/json',body:fs.readFileSync(path.join(__dirname,'../web/data/fires-live.json'),'utf8')}));
+ await page.route('**/fire-worker.mjs',r=>r.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>self.postMessage({data:'+fs.readFileSync(path.join(__dirname,'../web/data/fires-live.json'),'utf8')+'});'}));
  await page.goto((process.env.PRENUNCIO_SITE||'http://127.0.0.1:8911/')+'fogo.html?hours=72',{waitUntil:'networkidle'});
  await page.waitForFunction(()=>window.fireDemo?.ready);
  const run=async(ctrl=false,reverse=false)=>page.evaluate(async({ctrl,reverse})=>{

@@ -50,10 +50,5 @@
       "source": "/api/v1/:path*",
       "destination": "/v1/:path*"
     }
-  ],
-  "functions": {
-    "api/fires.mjs": {
-      "maxDuration": 60
-    }
-  }
+  ]
 }

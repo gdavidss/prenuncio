@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');
 (async()=>{const b=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
 for(const [lang,width] of [['pt',1440],['en',390]]){
  const p=await b.newPage({viewport:{width,height:900}});p.setDefaultTimeout(45000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/api/fires',r=>r.fulfill({contentType:'application/json',body:fs.readFileSync(require('node:path').join(__dirname,'../web/data/fires-live.json'),'utf8')}));
+ await p.route('**/fire-worker.mjs',r=>r.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>self.postMessage({data:'+fs.readFileSync(require('node:path').join(__dirname,'../web/data/fires-live.json'),'utf8')+'});'}));
  await p.goto((process.env.PRENUNCIO_SITE || 'http://127.0.0.1:8910/')+'fogo.html?view=forecast&lang='+lang,{waitUntil:'networkidle'});await p.waitForFunction(()=>window.fireDemo?.ready);
  const count=()=>p.locator('#count').textContent();const actual=await p.evaluate(()=>{let d=fireDemo.data,end=Date.parse(d.generated_at)/1000;return d.points.filter(p=>p[2]>=end-86400&&p[2]<=end).length});assert.equal((await count()).replace(/\D/g,''),String(actual));
  await p.locator('[data-hours="72"]').click();assert(Number((await count()).replace(/\D/g,''))>=actual);

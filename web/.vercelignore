@@ -2,3 +2,6 @@
 .gitignore
 .vercel
 .vercelignore
+
+# Live fire observations are fetched directly by each browser.
+data/fires-live.json

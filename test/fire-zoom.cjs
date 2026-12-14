@@ -11,7 +11,7 @@ const path=require('node:path');
  const target=data.points.find(p=>p[0]<-2&&p[0]>-8&&p[1]<-50&&p[1]>-60);assert(target);
  // One real observation makes its raster centre unambiguous in every frame.
  data.points=[target];data.generated_at=new Date(target[2]*1000+60000).toISOString();
- await page.route('**/api/fires',r=>r.fulfill({json:data}));
+ await page.route('**/fire-worker.mjs',r=>r.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>self.postMessage({data:'+JSON.stringify(data)+'});'}));
  await page.addInitScript(()=>{
   const arc=CanvasRenderingContext2D.prototype.arc,rect=CanvasRenderingContext2D.prototype.fillRect;
   CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.classList.contains('fire-canvas')){window.dot={x:x+w/2,y:y+h/2};window.paints=(window.paints||0)+1;}return rect.call(this,x,y,w,h);};

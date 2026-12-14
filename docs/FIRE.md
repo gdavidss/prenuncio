@@ -8,7 +8,7 @@ Source: [INPE Programa Queimadas](https://data.inpe.br/queimadas/portal/pages/se
 
 One fire can produce many detections. The points are not burned-area estimates. Clouds, canopy and time between satellite passes affect detection. See the [INPE FAQ](https://data.inpe.br/queimadas/faq/). Counts cover the **Legal Amazon**, not just the Amazon biome used in many news reports. All satellites are used for monitoring; this count must not be compared to historical reference-satellite statistics.
 
-`/api/fires` retrieves fresh public files, with five-minute caching. The page polls every five minutes while viewing the present. Acquisition time and download time are distinct. If upstream access fails, a dated static snapshot is labelled as such. Partial daily coverage is recorded. A feed older than two hours is marked stale. The ten-minute publication schedule does not guarantee that each location has been observed within ten minutes.
+The browser retrieves INPE's public CSV files directly using CORS, without a key or a Prenúncio backend. A module Web Worker parses, clips and deduplicates the observations without blocking map interaction. While viewing the present, the page refreshes every five minutes when visible. Acquisition time and download time are distinct. On failure, a previously loaded in-memory result is labelled as a saved snapshot; a first-load failure shows an unavailable message and is retried. No bundled snapshot is presented as current data. Partial daily coverage is recorded. The ten-minute publication schedule does not guarantee that each location has been observed within ten minutes.
 
 ## Archived experiment: prenuncio-fire-week-1
 
@@ -34,12 +34,10 @@ Weekly results are in `docs/fire-week-evaluation.json`. Reproduce with `.venv/bi
 
 ## Operation
 
-The daily Cloud Run job in `cloud/fire-refresh` updates the previous fourteen daily observation files, predicts with the frozen weights and publishes the next forecast. It preserves the previous output if any required input fails. Cloud Scheduler `prenuncio-fire-daily` is paused; it previously ran at 06:15 UTC. Weights are not retrained silently. The forecast API and interface have been removed. Retraining uses `pipeline/fire_week.py` and must retain a documented evaluation.
-
-The service account can write only the two dedicated fire-data buckets. Only the forecast bucket is public. No personal enforcement data is used or uploaded. The existing GPU training machine is not needed for this model.
+The fire map runs in the browser. The former Cloud Run refresh implementation and hosted `/api/fires` endpoint have been removed from the repository. No cloud job, service account, GPU or storage bucket is required to serve current observations. The archived local training experiment remains available for reproducibility.
 
 ## Research context, 3 December 2026
 
 [Agência Brasil](https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-12/queimadas-amazonia-tem-o-pior-mes-de-novembro-em-22-anos) reports the highest Amazon-biome November fire count since 2004. [INPE](https://data.inpe.br/queimadas/portal/pages/secao_downloads/dados-abertos/) also publishes hourly grouped fire events, currently marked provisional. The first release uses directly attributed satellite detections rather than treating those provisional event boundaries as confirmed perimeters.
 
-Built by the OpenAI Codex assistant, including data ingestion, model implementation, evaluation, UI, infrastructure and tests. No external model-improvement or operational-impact claim was measured. Initial training and evaluation ran locally; ongoing inference runs on GCP. No GPU was started. Cloud usage costs should be read from billing after execution; no unmeasured dollar estimate is reported as actual cost.
+Built by the OpenAI Codex assistant, including data ingestion, model implementation, evaluation, UI, infrastructure and tests. No external model-improvement or operational-impact claim was measured. Initial training and evaluation ran locally; the current observation map requires no hosted inference. No GPU was started. Cloud usage costs should be read from billing after execution; no unmeasured dollar estimate is reported as actual cost.
